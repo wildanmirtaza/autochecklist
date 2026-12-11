@@ -8,6 +8,7 @@ import {
   ARIMO_BOLD_BASE64,
   ARIMO_REGULAR_BASE64,
 } from '../assets/fonts/arimoBase64.js';
+import { countUniqueResi } from './processOrders.js';
 
 const PDF_FONT = 'Arimo';
 
@@ -409,6 +410,17 @@ export function buildChecklistPdf(selectedGroups, checklistDate = new Date()) {
       drawAccountBlock(doc, group.accountName, group.marketplace, blockStartY, blockHeight);
     }
   }
+
+  // Draw total tracking number count directly below the bottom of the final table
+  const totalResiCount = countUniqueResi(activeGroups);
+  if (currentY + 8 > PAGE_BOTTOM_Y) {
+    doc.addPage();
+    currentY = MARGIN_TOP;
+  }
+  doc.setFont(PDF_FONT, 'bold');
+  doc.setFontSize(9);
+  doc.setTextColor(0, 0, 0);
+  doc.text(`Total Nomor Resi: ${totalResiCount}`, MARGIN_X, currentY + 5.5);
 
   const totalPages = doc.getNumberOfPages();
   for (let p = 1; p <= totalPages; p++) {

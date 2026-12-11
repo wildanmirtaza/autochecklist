@@ -1,5 +1,6 @@
 import React, { useLayoutEffect, useMemo, useRef, useState } from 'react';
 import { MARKETPLACES, formatChecklistDate } from '../utils/constants.js';
+import { countUniqueResi } from '../utils/processOrders.js';
 
 function ChecklistColGroup() {
   return (
@@ -78,6 +79,11 @@ export default function PrintChecklistDocument({
     [checklistDate]
   );
 
+  const totalResiCount = useMemo(
+    () => countUniqueResi(activeGroups),
+    [activeGroups]
+  );
+
   const measureRef = useRef(null);
   const [pages, setPages] = useState([]);
 
@@ -94,6 +100,7 @@ export default function PrintChecklistDocument({
     const titleEl = container.querySelector('[data-title-probe]');
     const headerEl = container.querySelector('[data-header-probe]');
     const footerEl = container.querySelector('[data-footer-probe]');
+    const summaryEl = container.querySelector('[data-summary-probe]');
 
     const probeHeight = mmProbe ? mmProbe.getBoundingClientRect().height : 378;
     const pxPerMm = probeHeight / 100;
@@ -104,6 +111,7 @@ export default function PrintChecklistDocument({
     const titlePx = titleEl ? titleEl.getBoundingClientRect().height : 55;
     const headerPx = headerEl ? headerEl.getBoundingClientRect().height : 32;
     const footerPx = footerEl ? footerEl.getBoundingClientRect().height + 6 : 24;
+    const summaryPx = summaryEl ? summaryEl.getBoundingClientRect().height + 8 : 28;
 
     const rowEls = container.querySelectorAll('tr[data-row-key]');
     const heightMap = new Map();
@@ -174,6 +182,38 @@ export default function PrintChecklistDocument({
       computedPages.push(currentPage);
     }
 
+    // Ensure the "Total Nomor Resi" line below the final table fits cleanly on the last page
+    if (computedPages.length > 0) {
+      const lastPage = computedPages[computedPages.length - 1];
+      if (lastPage.usedPx + summaryPx > maxPageContentPx) {
+        const lastSlice = lastPage.slices[lastPage.slices.length - 1];
+        if (lastSlice && lastSlice.rows.length > 1) {
+          const movedRow = lastSlice.rows.pop();
+          const movedOrderNo = lastSlice.orderNumbers.pop();
+          computedPages.push({
+            isFirst: false,
+            slices: [
+              {
+                groupKey: lastSlice.groupKey,
+                marketplace: lastSlice.marketplace,
+                accountName: lastSlice.accountName,
+                rows: [movedRow],
+                orderNumbers: [movedOrderNo],
+              },
+            ],
+            usedPx: headerPx + footerPx + 30 + summaryPx,
+          });
+        } else if (lastPage.slices.length > 1) {
+          const movedSlice = lastPage.slices.pop();
+          computedPages.push({
+            isFirst: false,
+            slices: [movedSlice],
+            usedPx: headerPx + footerPx + 30 + summaryPx,
+          });
+        }
+      }
+    }
+
     setPages(computedPages);
   }, [activeGroups, formattedDate]);
 
@@ -220,6 +260,9 @@ export default function PrintChecklistDocument({
             )}
           </tbody>
         </table>
+        <div className="checklist-total-resi" data-summary-probe>
+          Total Nomor Resi: <strong>{totalResiCount}</strong>
+        </div>
         <div className="checklist-page-footer" data-footer-probe>
           Halaman 1 dari 1
         </div>
@@ -299,6 +342,12 @@ export default function PrintChecklistDocument({
                     })}
                   </tbody>
                 </table>
+
+                {pageIdx === pages.length - 1 && (
+                  <div className="checklist-total-resi">
+                    Total Nomor Resi: <strong>{totalResiCount}</strong>
+                  </div>
+                )}
               </div>
 
               <div className="checklist-page-footer">

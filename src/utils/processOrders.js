@@ -68,12 +68,28 @@ export function suggestChecklistDateFromFiles(files) {
   }
   if (latestTs === null) return null;
   const d = new Date(latestTs);
-  // If latest payment happened after 12:00 noon, its checklist day is the next day;
-  // otherwise its checklist day is that same day.
-  if (d.getHours() > 12 || (d.getHours() === 12 && (d.getMinutes() > 0 || d.getSeconds() > 0))) {
+  // If latest payment happened at or after 13:00:00, its checklist day is the next day;
+  // otherwise (<= 12:59:59) its checklist day is that same day.
+  if (d.getHours() >= 13) {
     return new Date(d.getFullYear(), d.getMonth(), d.getDate() + 1, 12, 0, 0);
   }
   return new Date(d.getFullYear(), d.getMonth(), d.getDate(), 12, 0, 0);
+}
+
+/**
+ * Count unique non-empty tracking numbers across selected account groups.
+ */
+export function countUniqueResi(groups) {
+  const unique = new Set();
+  for (const group of groups || []) {
+    for (const item of group.items || []) {
+      const tr = String(item.trackingNumber ?? '').trim();
+      if (tr && tr !== '-') {
+        unique.add(tr);
+      }
+    }
+  }
+  return unique.size;
 }
 
 /**

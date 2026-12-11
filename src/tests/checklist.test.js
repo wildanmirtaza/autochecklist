@@ -6,7 +6,7 @@ import {
   extractAccountNameFromFileName,
   parseMarketplaceBuffer,
 } from '../parsers/fileParser.js';
-import { processUploadedFiles } from '../utils/processOrders.js';
+import { countUniqueResi, processUploadedFiles } from '../utils/processOrders.js';
 import { buildChecklistPdf } from '../utils/pdfGenerator.js';
 import { checkPaymentCutoff, parseMarketplaceTimestamp } from '../utils/dateFilter.js';
 
@@ -131,14 +131,15 @@ describe('Normalization, Deduplication, Grouping & PDF Generation', () => {
 
     expect(result.summary.totalFiles).toBe(11);
     expect(result.summary.shopeeOrders).toBe(12);
-    expect(result.summary.tiktokOrders).toBe(9);
-    expect(result.summary.totalOrders).toBe(21);
+    expect(result.summary.tiktokOrders).toBe(8);
+    expect(result.summary.totalOrders).toBe(20);
     expect(result.summary.skippedNoTrackingTotal).toBe(2);
-    expect(result.summary.skippedCutoffTotal).toBe(3);
+    expect(result.summary.skippedCutoffTotal).toBe(4);
     expect(result.summary.otherStatusTotal).toBe(1);
     expect(result.summary.duplicateCount).toBe(0);
-    // Shopee Akun 2 (1 empty resi) & TikTok Akun 4 (08/12) have 0 eligible items -> 9 active groups
-    expect(result.groups).toHaveLength(9);
+    // Shopee Akun 2 (1 empty resi), TikTok Akun 3 (09/12 12:07 < 13:00), TikTok Akun 4 (08/12) -> 8 active groups
+    expect(result.groups).toHaveLength(8);
+    expect(countUniqueResi(result.groups)).toBe(20);
 
     const pdf = buildChecklistPdf(result.groups, SAMPLE_CHECKLIST_DATE);
     expect(pdf.pageCount).toBeGreaterThanOrEqual(1);
@@ -156,32 +157,46 @@ describe('Normalization, Deduplication, Grouping & PDF Generation', () => {
     expect(rawPdfStr).toMatch(/\/BaseFont[^\n]*Arimo/);
   });
 
-  it('enforces exact 12:00 noon boundaries for yesterday and today', () => {
+  it('enforces exact 12:59:59 / 13:00:00 boundaries for yesterday and today', () => {
     const checklistDate = new Date(2026, 11, 10, 14, 0, 0); // Dec 10, 2026
 
-    // Yesterday 12:00:00 exact -> excluded (covered yesterday)
-    expect(checkPaymentCutoff(parseMarketplaceTimestamp('2026-12-09 12:00', 'YMD'), checklistDate)).toEqual({
+    // Yesterday 12:59:59 -> excluded (covered yesterday)
+    expect(checkPaymentCutoff(parseMarketplaceTimestamp('09/12/2026 12:59:59', 'DMY'), checklistDate)).toEqual({
       included: false,
       reason: 'before_cutoff',
     });
 
-    // Yesterday 12:00:01 -> included
-    expect(checkPaymentCutoff(parseMarketplaceTimestamp('09/12/2026 12:00:01', 'DMY'), checklistDate)).toEqual({
+    // Yesterday 13:00:00 exact -> included
+    expect(checkPaymentCutoff(parseMarketplaceTimestamp('2026-12-09 13:00', 'YMD'), checklistDate)).toEqual({
       included: true,
       reason: 'ok',
     });
 
-    // Today 12:00:00 exact -> included (max 12:00 today)
-    expect(checkPaymentCutoff(parseMarketplaceTimestamp('2026-12-10 12:00', 'YMD'), checklistDate)).toEqual({
+    // Today 12:59:59 exact -> included (max 12:59:59 today)
+    expect(checkPaymentCutoff(parseMarketplaceTimestamp('10/12/2026 12:59:59', 'DMY'), checklistDate)).toEqual({
       included: true,
       reason: 'ok',
     });
 
-    // Today 12:01:00 -> excluded (belongs to tomorrow's checklist)
-    expect(checkPaymentCutoff(parseMarketplaceTimestamp('10/12/2026 12:01:00', 'DMY'), checklistDate)).toEqual({
+    // Today 13:00:00 exact -> excluded (belongs to tomorrow's checklist)
+    expect(checkPaymentCutoff(parseMarketplaceTimestamp('2026-12-10 13:00', 'YMD'), checklistDate)).toEqual({
       included: false,
       reason: 'after_cutoff',
     });
+  });
+
+  it('counts unique tracking numbers across multi-item orders', () => {
+    const groups = [
+      {
+        groupKey: 'Shopee::toko',
+        items: [
+          { trackingNumber: 'SPX001' },
+          { trackingNumber: 'SPX001' },
+          { trackingNumber: 'SPX002' },
+        ],
+      },
+    ];
+    expect(countUniqueResi(groups)).toBe(2);
   });
 
   it.skipIf(!hasLocalSamples)('deduplicates strictly by (Marketplace, Nama Akun, ID Pesanan) and keeps distinct order IDs with identical products', () => {

@@ -801,6 +801,15 @@ body {
   page-break-inside: avoid;
 }
 
+.checklist-total-resi {
+  margin-top: 3mm;
+  font-size: 9pt;
+  color: #000000;
+  text-align: left;
+  break-inside: avoid;
+  page-break-inside: avoid;
+}
+
 @page {
   size: A4 portrait;
   margin: 10mm 10mm 8mm;

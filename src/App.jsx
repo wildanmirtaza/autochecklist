@@ -507,8 +507,8 @@ export default function App() {
                 onChange={(e) => handleToggleCutoffFilter(e.target.checked)}
               />
               <span>
-                Filter waktu bayar (&gt; {formatChecklistDate(cutoffWindow.startExclusive)} 12:00 s/d &le;{' '}
-                {formatChecklistDate(cutoffWindow.endInclusive)} 12:00)
+                Filter waktu bayar (&ge; {formatChecklistDate(cutoffWindow.startInclusive)} 13:00 s/d &lt;{' '}
+                {formatChecklistDate(cutoffWindow.endExclusive)} 13:00 / maks. 12:59:59)
               </span>
             </label>
           </div>
@@ -729,7 +729,7 @@ export default function App() {
                                 {fileEval?.skippedCutoffCount > 0 && (
                                   <span style={{ color: 'var(--text-muted)' }}>
                                     {' '}
-                                    &middot; {fileEval.skippedCutoffCount} di luar batas jam 12:00
+                                    &middot; {fileEval.skippedCutoffCount} di luar batas jam 13:00
                                   </span>
                                 )}
                                 {file.parseResult?.otherStatusCount > 0 && (
@@ -884,7 +884,7 @@ export default function App() {
                     {processed.summary.skippedCutoffTotal > 0 && (
                       <span>
                         {processed.summary.skippedCutoffTotal} pembayaran di luar rentang
-                        checklist (&gt; kemarin 12:00 s/d &le; hari ini 12:00)
+                        checklist (&ge; kemarin 13:00 s/d &lt; hari ini 13:00 / maks. 12:59:59)
                       </span>
                     )}
                   </div>

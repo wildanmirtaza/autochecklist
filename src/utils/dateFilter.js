@@ -64,35 +64,35 @@ export function parseMarketplaceTimestamp(value, preferOrder = 'YMD') {
 }
 
 /**
- * Compute the daily noon-to-noon cutoff window for a target checklist date D:
- * - Start (exclusive): (D - 1) 12:00:00
- * - End (inclusive): D 12:00:00
+ * Compute the daily 13:00-to-13:00 cutoff window for a target checklist date D:
+ * - Start (inclusive): (D - 1) 13:00:00
+ * - End (exclusive):   D 13:00:00 (i.e. max D 12:59:59)
  */
 export function getChecklistCutoffWindow(checklistDate = new Date()) {
   const d = new Date(checklistDate);
-  const startExclusive = new Date(
+  const startInclusive = new Date(
     d.getFullYear(),
     d.getMonth(),
     d.getDate() - 1,
-    12,
+    13,
     0,
     0,
     0
   );
-  const endInclusive = new Date(
+  const endExclusive = new Date(
     d.getFullYear(),
     d.getMonth(),
     d.getDate(),
-    12,
+    13,
     0,
     0,
     0
   );
-  return { startExclusive, endInclusive };
+  return { startInclusive, endExclusive };
 }
 
 /**
- * Determine whether an order's payment timestamp falls inside ((D-1) 12:00, D 12:00].
+ * Determine whether an order's payment timestamp falls inside [(D-1) 13:00:00, D 13:00:00).
  * Returns { included: boolean, reason: 'ok' | 'before_cutoff' | 'after_cutoff' | 'no_date' }.
  */
 export function checkPaymentCutoff(paymentTime, checklistDate) {
@@ -100,13 +100,13 @@ export function checkPaymentCutoff(paymentTime, checklistDate) {
     return { included: true, reason: 'no_date' };
   }
 
-  const { startExclusive, endInclusive } = getChecklistCutoffWindow(checklistDate);
+  const { startInclusive, endExclusive } = getChecklistCutoffWindow(checklistDate);
   const ts = paymentTime.getTime();
 
-  if (ts <= startExclusive.getTime()) {
+  if (ts < startInclusive.getTime()) {
     return { included: false, reason: 'before_cutoff' };
   }
-  if (ts > endInclusive.getTime()) {
+  if (ts >= endExclusive.getTime()) {
     return { included: false, reason: 'after_cutoff' };
   }
   return { included: true, reason: 'ok' };
