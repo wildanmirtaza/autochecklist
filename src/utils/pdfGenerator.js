@@ -19,14 +19,15 @@ function registerPdfFonts(doc) {
   doc.addFont('Arimo-Bold.ttf', PDF_FONT, 'bold');
 }
 
-// A4 Portrait dimensions in millimeters
+// A4 Portrait dimensions in millimeters (aligned with Cetak Checklist print CSS)
 const PAGE_WIDTH = 210;
 const PAGE_HEIGHT = 297;
 const MARGIN_X = 10;
 const MARGIN_TOP = 10;
-const MARGIN_BOTTOM = 10;
 const USABLE_WIDTH = PAGE_WIDTH - MARGIN_X * 2; // 190mm
-const PAGE_BOTTOM_Y = PAGE_HEIGHT - MARGIN_BOTTOM; // 287mm
+// Match Cetak Checklist printable box (272mm) minus 4mm safety buffer & ~6mm footer = 262mm content area -> Y=272mm
+const PAGE_BOTTOM_Y = MARGIN_TOP + 262;
+const FOOTER_Y = MARGIN_TOP + 271;
 
 // Column widths summing strictly to 190mm
 const COL = {
@@ -39,12 +40,15 @@ const COL = {
   QTY: 12,
 };
 
-const HEADER_HEIGHT = 8.5;
-const CELL_PAD_X = 1.6;
-const CELL_PAD_Y = 1.8;
-const BODY_FONT_SIZE = 8;
-const LINE_HEIGHT = 3.7;
-const MIN_ROW_HEIGHT = 7.5;
+const HEADER_HEIGHT = 8.2;
+const CELL_PAD_X = 1.5;
+const CELL_PAD_Y = 1.6;
+const BODY_FONT_SIZE = 8.2;
+const RESI_FONT_SIZE = 8;
+const ACCOUNT_FONT_SIZE = 8.2;
+const STATUS_TAG_FONT_SIZE = 7.4;
+const LINE_HEIGHT = 3.82; // 8.2pt * 1.32
+const MIN_ROW_HEIGHT = 7.2;
 
 const FILL_WHITE = [255, 255, 255];
 const FILL_YELLOW = [255, 230, 0];
@@ -108,7 +112,7 @@ function drawAccountBlock(doc, accountName, marketplace, startY, height) {
   drawCellRect(doc, x, startY, COL.NAMA_AKUN, height, FILL_WHITE, 0.3);
 
   doc.setFont(PDF_FONT, 'bold');
-  doc.setFontSize(7.8);
+  doc.setFontSize(ACCOUNT_FONT_SIZE);
   if (marketplace === MARKETPLACES.SHOPEE) {
     doc.setTextColor(220, 38, 38); // Red for Shopee
   } else if (marketplace === MARKETPLACES.TIKTOK) {
@@ -118,7 +122,7 @@ function drawAccountBlock(doc, accountName, marketplace, startY, height) {
   }
 
   const safeName = toPdfSafeText(accountName);
-  const lines = doc.splitTextToSize(safeName, COL.NAMA_AKUN - 2.6);
+  const lines = doc.splitTextToSize(safeName, COL.NAMA_AKUN - CELL_PAD_X * 2);
   const textBlockH = lines.length * LINE_HEIGHT;
   let textY = startY + (height - textBlockH) / 2 + 2.7;
 
@@ -153,12 +157,12 @@ function drawOrderMergedBlocks(
   drawCellRect(doc, resiX, startY, COL.NO_RESI, height, fillRgb, 0.3);
 
   doc.setFont(PDF_FONT, 'normal');
-  doc.setFontSize(BODY_FONT_SIZE);
+  doc.setFontSize(RESI_FONT_SIZE);
   const resiLines = doc.splitTextToSize(
     toPdfSafeText(trackingNumber),
     COL.NO_RESI - CELL_PAD_X * 2
   );
-  drawProductCellLines(doc, [], resiLines, resiX, startY, height);
+  drawProductCellLines(doc, [], resiLines, resiX, startY, height, RESI_FONT_SIZE);
 }
 
 function drawCenteredLines(doc, lines, x, y, width, height, bold = false) {
@@ -174,23 +178,39 @@ function drawCenteredLines(doc, lines, x, y, width, height, bold = false) {
   }
 }
 
-function drawProductCellLines(doc, statusTagLines, productLines, x, y, height) {
+function drawProductCellLines(
+  doc,
+  statusTagLines,
+  productLines,
+  x,
+  y,
+  height,
+  fontSize = BODY_FONT_SIZE
+) {
+  const tagGap = statusTagLines.length > 0 ? 1.2 : 0;
   const allCount = statusTagLines.length + productLines.length;
-  const totalTextH = allCount * LINE_HEIGHT;
+  const totalTextH = allCount * LINE_HEIGHT + tagGap;
   let textY = y + (height - totalTextH) / 2 + 2.7;
 
   if (statusTagLines.length > 0) {
     doc.setFont(PDF_FONT, 'bold');
-    doc.setFontSize(BODY_FONT_SIZE);
+    doc.setFontSize(STATUS_TAG_FONT_SIZE);
+    const maxTagW = Math.max(...statusTagLines.map((l) => doc.getTextWidth(l)));
+    const boxW = Math.min(maxTagW + 2.4, COL.NAMA_BARANG - CELL_PAD_X * 2);
+    const boxH = statusTagLines.length * LINE_HEIGHT + 0.4;
+    doc.setDrawColor(146, 64, 14);
+    doc.setLineWidth(0.25);
+    doc.rect(x + CELL_PAD_X, textY - 2.9, boxW, boxH, 'S');
     doc.setTextColor(146, 64, 14);
     for (const line of statusTagLines) {
-      doc.text(line, x + CELL_PAD_X, textY);
+      doc.text(line, x + CELL_PAD_X + 1.2, textY - 0.1);
       textY += LINE_HEIGHT;
     }
+    textY += tagGap;
   }
 
   doc.setFont(PDF_FONT, 'normal');
-  doc.setFontSize(BODY_FONT_SIZE);
+  doc.setFontSize(fontSize);
   doc.setTextColor(0, 0, 0);
   for (const line of productLines) {
     doc.text(line, x + CELL_PAD_X, textY);
@@ -200,12 +220,12 @@ function drawProductCellLines(doc, statusTagLines, productLines, x, y, height) {
 
 function drawPageFooter(doc, pageNum, totalPages) {
   doc.setFont(PDF_FONT, 'normal');
-  doc.setFontSize(7.5);
-  doc.setTextColor(90, 90, 90);
+  doc.setFontSize(7.8);
+  doc.setTextColor(71, 85, 105);
   doc.text(
     `Halaman ${pageNum} dari ${totalPages}`,
     PAGE_WIDTH - MARGIN_X,
-    PAGE_HEIGHT - 6,
+    FOOTER_Y,
     { align: 'right' }
   );
 }
@@ -224,11 +244,11 @@ export function buildChecklistPdf(selectedGroups, checklistDate = new Date()) {
 
   const formattedDate = formatChecklistDate(checklistDate);
 
-  // Page 1 Document Header
+  // Page 1 Document Header (matching .checklist-doc-header)
   doc.setTextColor(0, 0, 0);
   doc.setFont(PDF_FONT, 'bold');
-  doc.setFontSize(13.5);
-  doc.text('REKAP PENJUALAN ONLINE', PAGE_WIDTH / 2, MARGIN_TOP + 4, {
+  doc.setFontSize(14);
+  doc.text('REKAP PENJUALAN ONLINE', PAGE_WIDTH / 2, MARGIN_TOP + 4.5, {
     align: 'center',
   });
 
@@ -238,7 +258,7 @@ export function buildChecklistPdf(selectedGroups, checklistDate = new Date()) {
     align: 'center',
   });
 
-  let currentY = drawTableHeader(doc, MARGIN_TOP + 14.5);
+  let currentY = drawTableHeader(doc, MARGIN_TOP + 15);
 
   const activeGroups = selectedGroups.filter((g) => g.items && g.items.length > 0);
 
@@ -254,10 +274,10 @@ export function buildChecklistPdf(selectedGroups, checklistDate = new Date()) {
     let currentOrderSpecial = false;
 
     doc.setFont(PDF_FONT, 'bold');
-    doc.setFontSize(7.8);
+    doc.setFontSize(ACCOUNT_FONT_SIZE);
     const accountLines = doc.splitTextToSize(
       toPdfSafeText(group.accountName),
-      COL.NAMA_AKUN - 2.6
+      COL.NAMA_AKUN - CELL_PAD_X * 2
     );
     const minAccountBlockH = accountLines.length * LINE_HEIGHT + CELL_PAD_Y * 2;
 
@@ -267,8 +287,7 @@ export function buildChecklistPdf(selectedGroups, checklistDate = new Date()) {
       const isSpecial = Boolean(item.isSpecialStatus);
 
       doc.setFont(PDF_FONT, 'normal');
-      doc.setFontSize(BODY_FONT_SIZE);
-
+      doc.setFontSize(RESI_FONT_SIZE);
       const resiLines = doc.splitTextToSize(
         toPdfSafeText(item.trackingNumber),
         COL.NO_RESI - CELL_PAD_X * 2
@@ -277,13 +296,15 @@ export function buildChecklistPdf(selectedGroups, checklistDate = new Date()) {
       let statusTagLines = [];
       if (isSpecial) {
         doc.setFont(PDF_FONT, 'bold');
+        doc.setFontSize(STATUS_TAG_FONT_SIZE);
         statusTagLines = doc.splitTextToSize(
           toPdfSafeText(`[${String(item.status || 'STATUS LAIN').toUpperCase()}]`),
-          COL.NAMA_BARANG - CELL_PAD_X * 2
+          COL.NAMA_BARANG - CELL_PAD_X * 2 - 2.4
         );
-        doc.setFont(PDF_FONT, 'normal');
       }
 
+      doc.setFont(PDF_FONT, 'normal');
+      doc.setFontSize(BODY_FONT_SIZE);
       const productLines = doc.splitTextToSize(
         toPdfSafeText(item.productName),
         COL.NAMA_BARANG - CELL_PAD_X * 2
@@ -299,9 +320,10 @@ export function buildChecklistPdf(selectedGroups, checklistDate = new Date()) {
         variationLines.length,
         1
       );
+      const extraTagH = statusTagLines.length > 0 ? 1.2 : 0;
       let rowH = Math.max(
         MIN_ROW_HEIGHT,
-        maxLines * LINE_HEIGHT + CELL_PAD_Y * 2
+        maxLines * LINE_HEIGHT + CELL_PAD_Y * 2 + extraTagH
       );
 
       // Ensure a 1-row account block still has enough vertical room for wrapped account name
@@ -412,28 +434,30 @@ export function buildChecklistPdf(selectedGroups, checklistDate = new Date()) {
   }
 
   // Draw total tracking number count and non-bold per-account breakdown below the final table
+  // (matching .checklist-summary-block in Cetak Checklist)
   const totalResiCount = countUniqueResi(activeGroups);
   const accountBreakdown = getAccountResiBreakdown(activeGroups);
-  const summaryHeaderH = 8.5;
-  const breakdownLineH = 5.2;
-  const totalSummaryH = summaryHeaderH + accountBreakdown.length * breakdownLineH;
+  const summaryHeaderH = 7;
+  const breakdownLineH = 5.63; // 11pt * 1.45
+  const totalSummaryH = 4 + summaryHeaderH + 1.5 + accountBreakdown.length * breakdownLineH;
 
   if (currentY + totalSummaryH > PAGE_BOTTOM_Y) {
     doc.addPage();
     currentY = MARGIN_TOP;
   } else {
-    currentY += 3;
+    currentY += 4;
   }
 
   doc.setFont(PDF_FONT, 'bold');
   doc.setFontSize(13.5);
   doc.setTextColor(0, 0, 0);
-  doc.text(`Total Resi: ${totalResiCount}`, MARGIN_X, currentY + 5);
-  currentY += summaryHeaderH;
+  doc.text(`Total Resi: ${totalResiCount}`, MARGIN_X, currentY + 4.5);
+  currentY += summaryHeaderH + 1.5;
 
   doc.setFont(PDF_FONT, 'normal');
   doc.setFontSize(11);
   doc.setTextColor(0, 0, 0);
+  doc.setFillColor(0, 0, 0);
   for (const acc of accountBreakdown) {
     if (currentY + breakdownLineH > PAGE_BOTTOM_Y) {
       doc.addPage();
@@ -441,11 +465,13 @@ export function buildChecklistPdf(selectedGroups, checklistDate = new Date()) {
       doc.setFont(PDF_FONT, 'normal');
       doc.setFontSize(11);
       doc.setTextColor(0, 0, 0);
+      doc.setFillColor(0, 0, 0);
     }
+    doc.circle(MARGIN_X + 2.2, currentY + 2.6, 0.65, 'F');
     doc.text(
-      toPdfSafeText(`- ${acc.accountName}: ${acc.resiCount} resi`),
-      MARGIN_X + 2,
-      currentY + 3.8
+      toPdfSafeText(`${acc.accountName}: ${acc.resiCount} resi`),
+      MARGIN_X + 4.5,
+      currentY + 3.9
     );
     currentY += breakdownLineH;
   }
