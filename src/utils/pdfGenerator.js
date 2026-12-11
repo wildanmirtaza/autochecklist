@@ -413,14 +413,14 @@ export function buildChecklistPdf(selectedGroups, checklistDate = new Date()) {
 
   // Draw total tracking number count directly below the bottom of the final table
   const totalResiCount = countUniqueResi(activeGroups);
-  if (currentY + 8 > PAGE_BOTTOM_Y) {
+  if (currentY + 10 > PAGE_BOTTOM_Y) {
     doc.addPage();
     currentY = MARGIN_TOP;
   }
   doc.setFont(PDF_FONT, 'bold');
-  doc.setFontSize(9);
+  doc.setFontSize(11);
   doc.setTextColor(0, 0, 0);
-  doc.text(`Total Nomor Resi: ${totalResiCount}`, MARGIN_X, currentY + 5.5);
+  doc.text(`Total Resi: ${totalResiCount}`, MARGIN_X, currentY + 6.5);
 
   const totalPages = doc.getNumberOfPages();
   for (let p = 1; p <= totalPages; p++) {

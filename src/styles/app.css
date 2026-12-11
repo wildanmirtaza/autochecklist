@@ -802,8 +802,9 @@ body {
 }
 
 .checklist-total-resi {
-  margin-top: 3mm;
-  font-size: 9pt;
+  margin-top: 3.5mm;
+  font-size: 11pt;
+  font-weight: 700;
   color: #000000;
   text-align: left;
   break-inside: avoid;

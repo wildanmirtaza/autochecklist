@@ -261,7 +261,7 @@ export default function PrintChecklistDocument({
           </tbody>
         </table>
         <div className="checklist-total-resi" data-summary-probe>
-          Total Nomor Resi: <strong>{totalResiCount}</strong>
+          Total Resi: <strong>{totalResiCount}</strong>
         </div>
         <div className="checklist-page-footer" data-footer-probe>
           Halaman 1 dari 1
@@ -345,7 +345,7 @@ export default function PrintChecklistDocument({
 
                 {pageIdx === pages.length - 1 && (
                   <div className="checklist-total-resi">
-                    Total Nomor Resi: <strong>{totalResiCount}</strong>
+                    Total Resi: <strong>{totalResiCount}</strong>
                   </div>
                 )}
               </div>
