@@ -8,7 +8,7 @@ import {
   ARIMO_BOLD_BASE64,
   ARIMO_REGULAR_BASE64,
 } from '../assets/fonts/arimoBase64.js';
-import { countUniqueResi } from './processOrders.js';
+import { countUniqueResi, getAccountResiBreakdown } from './processOrders.js';
 
 const PDF_FONT = 'Arimo';
 
@@ -411,16 +411,44 @@ export function buildChecklistPdf(selectedGroups, checklistDate = new Date()) {
     }
   }
 
-  // Draw total tracking number count directly below the bottom of the final table
+  // Draw total tracking number count and non-bold per-account breakdown below the final table
   const totalResiCount = countUniqueResi(activeGroups);
-  if (currentY + 10 > PAGE_BOTTOM_Y) {
+  const accountBreakdown = getAccountResiBreakdown(activeGroups);
+  const summaryHeaderH = 8.5;
+  const breakdownLineH = 5.2;
+  const totalSummaryH = summaryHeaderH + accountBreakdown.length * breakdownLineH;
+
+  if (currentY + totalSummaryH > PAGE_BOTTOM_Y) {
     doc.addPage();
     currentY = MARGIN_TOP;
+  } else {
+    currentY += 3;
   }
+
   doc.setFont(PDF_FONT, 'bold');
+  doc.setFontSize(13.5);
+  doc.setTextColor(0, 0, 0);
+  doc.text(`Total Resi: ${totalResiCount}`, MARGIN_X, currentY + 5);
+  currentY += summaryHeaderH;
+
+  doc.setFont(PDF_FONT, 'normal');
   doc.setFontSize(11);
   doc.setTextColor(0, 0, 0);
-  doc.text(`Total Resi: ${totalResiCount}`, MARGIN_X, currentY + 6.5);
+  for (const acc of accountBreakdown) {
+    if (currentY + breakdownLineH > PAGE_BOTTOM_Y) {
+      doc.addPage();
+      currentY = MARGIN_TOP + 2;
+      doc.setFont(PDF_FONT, 'normal');
+      doc.setFontSize(11);
+      doc.setTextColor(0, 0, 0);
+    }
+    doc.text(
+      toPdfSafeText(`- ${acc.accountName}: ${acc.resiCount} resi`),
+      MARGIN_X + 2,
+      currentY + 3.8
+    );
+    currentY += breakdownLineH;
+  }
 
   const totalPages = doc.getNumberOfPages();
   for (let p = 1; p <= totalPages; p++) {

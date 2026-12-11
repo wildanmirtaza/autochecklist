@@ -801,14 +801,28 @@ body {
   page-break-inside: avoid;
 }
 
-.checklist-total-resi {
-  margin-top: 3.5mm;
-  font-size: 11pt;
-  font-weight: 700;
+.checklist-summary-block {
+  margin-top: 4mm;
   color: #000000;
   text-align: left;
   break-inside: avoid;
   page-break-inside: avoid;
+}
+
+.checklist-total-resi {
+  font-size: 13.5pt;
+  font-weight: 700;
+  color: #000000;
+}
+
+.checklist-resi-breakdown {
+  margin: 1.5mm 0 0;
+  padding-left: 4.5mm;
+  font-size: 11pt;
+  font-weight: 400;
+  line-height: 1.45;
+  color: #000000;
+  list-style-type: disc;
 }
 
 @page {

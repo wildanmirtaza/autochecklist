@@ -6,7 +6,11 @@ import {
   extractAccountNameFromFileName,
   parseMarketplaceBuffer,
 } from '../parsers/fileParser.js';
-import { countUniqueResi, processUploadedFiles } from '../utils/processOrders.js';
+import {
+  countUniqueResi,
+  getAccountResiBreakdown,
+  processUploadedFiles,
+} from '../utils/processOrders.js';
 import { buildChecklistPdf } from '../utils/pdfGenerator.js';
 import { checkPaymentCutoff, parseMarketplaceTimestamp } from '../utils/dateFilter.js';
 
@@ -185,18 +189,30 @@ describe('Normalization, Deduplication, Grouping & PDF Generation', () => {
     });
   });
 
-  it('counts unique tracking numbers across multi-item orders', () => {
+  it('counts unique tracking numbers and per-account breakdown across multi-item orders', () => {
     const groups = [
       {
-        groupKey: 'Shopee::toko',
+        groupKey: 'Shopee::toko a',
+        marketplace: MARKETPLACES.SHOPEE,
+        accountName: 'Toko A',
         items: [
           { trackingNumber: 'SPX001' },
           { trackingNumber: 'SPX001' },
           { trackingNumber: 'SPX002' },
         ],
       },
+      {
+        groupKey: 'TikTok Shop::toko b',
+        marketplace: MARKETPLACES.TIKTOK,
+        accountName: 'Toko B',
+        items: [{ trackingNumber: 'JY001' }],
+      },
     ];
-    expect(countUniqueResi(groups)).toBe(2);
+    expect(countUniqueResi(groups)).toBe(3);
+    expect(getAccountResiBreakdown(groups)).toEqual([
+      { groupKey: 'Shopee::toko a', marketplace: MARKETPLACES.SHOPEE, accountName: 'Toko A', resiCount: 2 },
+      { groupKey: 'TikTok Shop::toko b', marketplace: MARKETPLACES.TIKTOK, accountName: 'Toko B', resiCount: 1 },
+    ]);
   });
 
   it.skipIf(!hasLocalSamples)('deduplicates strictly by (Marketplace, Nama Akun, ID Pesanan) and keeps distinct order IDs with identical products', () => {

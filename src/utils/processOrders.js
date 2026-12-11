@@ -93,6 +93,20 @@ export function countUniqueResi(groups) {
 }
 
 /**
+ * Compute per-account tracking number counts in group display order.
+ */
+export function getAccountResiBreakdown(groups) {
+  return (groups || [])
+    .filter((g) => g.items && g.items.length > 0)
+    .map((group) => ({
+      groupKey: group.groupKey,
+      marketplace: group.marketplace,
+      accountName: group.accountName,
+      resiCount: countUniqueResi([group]),
+    }));
+}
+
+/**
  * Normalize and deduplicate orders across uploaded files.
  * Applies:
  * - Tracking number presence filter (empty resi -> skipped for next day)
